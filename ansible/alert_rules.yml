@@ -1,0 +1,29 @@
+
+groups:
+  - name: shopcalc_alerts
+    rules:
+
+      # Alert when CPU usage exceeds 60%
+      - alert: HighCPU
+        expr: |
+          100 * (
+            1 - avg by(instance) (
+              rate(node_cpu_seconds_total{mode="idle"}[5m])
+            )
+          ) > 60
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU usage detected"
+          description: "ShopCalc host CPU usage has exceeded 60% for more than 1 minute."
+
+      # Alert when ShopCalc application becomes unavailable
+      - alert: AppDown
+        expr: up{job="shopcalc"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "ShopCalc application is down"
+          description: "The ShopCalc application metrics endpoint is unavailable."
