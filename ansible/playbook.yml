@@ -38,10 +38,7 @@
 
   tasks:
 
-    # -------------------------------------------------
     # 1. Install prerequisite packages
-    # -------------------------------------------------
-
     - name: Install required packages
       ansible.builtin.package:
         name:
@@ -49,10 +46,7 @@
           - gzip
         state: present
 
-    # -------------------------------------------------
     # 2. Download Prometheus and Node Exporter
-    # -------------------------------------------------
-
     - name: Create staging directory
       ansible.builtin.file:
         path: "{{ staging_dir }}"
@@ -80,11 +74,8 @@
         remote_src: true
         creates: "{{ staging_dir }}/prometheus-{{ prometheus_version }}.linux-{{ prometheus_arch }}/promtool"
 
-    # -------------------------------------------------
-    # 3. Validate configuration BEFORE installation
-    # -------------------------------------------------
-
-    - name: Generate staging directory for validation
+    # 3. Validate configuration before installation
+    - name: Generate validation directory
       ansible.builtin.file:
         path: "{{ staging_dir }}/validation"
         state: directory
@@ -114,10 +105,7 @@
         cmd: "{{ staging_dir }}/prometheus-{{ prometheus_version }}.linux-{{ prometheus_arch }}/promtool check config {{ staging_dir }}/validation/prometheus.yml"
       changed_when: false
 
-    # -------------------------------------------------
-    # 4. Create monitoring users and directories
-    # -------------------------------------------------
-
+    # 4. Create Prometheus user and directories
     - name: Create Prometheus group
       ansible.builtin.group:
         name: "{{ prometheus_group }}"
@@ -145,10 +133,7 @@
         - "{{ prometheus_dir }}"
         - "{{ prometheus_data_dir }}"
 
-    # -------------------------------------------------
     # 5. Install Prometheus binaries
-    # -------------------------------------------------
-
     - name: Install Prometheus binary
       ansible.builtin.copy:
         src: "{{ staging_dir }}/prometheus-{{ prometheus_version }}.linux-{{ prometheus_arch }}/prometheus"
@@ -167,10 +152,7 @@
         group: root
         mode: "0755"
 
-    # -------------------------------------------------
     # 6. Install Node Exporter
-    # -------------------------------------------------
-
     - name: Extract Node Exporter
       ansible.builtin.unarchive:
         src: "/tmp/{{ node_exporter_archive }}"
@@ -195,10 +177,7 @@
         group: root
         mode: "0755"
 
-    # -------------------------------------------------
-    # 7. Install validated Prometheus configuration
-    # -------------------------------------------------
-
+    # 7. Install validated alert rules
     - name: Install alert rules
       ansible.builtin.template:
         src: alert_rules.yml
@@ -209,6 +188,7 @@
         validate: "/usr/local/bin/promtool check rules %s"
       notify: Restart Prometheus
 
+    # 8. Install Prometheus configuration
     - name: Install Prometheus configuration
       ansible.builtin.template:
         src: templates/prometheus.yml.j2
@@ -216,15 +196,12 @@
         owner: "{{ prometheus_user }}"
         group: "{{ prometheus_group }}"
         mode: "0640"
+        validate: "/usr/local/bin/promtool check config %s"
       vars:
         alert_rules_path: "{{ prometheus_dir }}/alert_rules.yml"
-      validate: "/usr/local/bin/promtool check config %s"
       notify: Restart Prometheus
 
-    # -------------------------------------------------
-    # 8. Configure Prometheus systemd service
-    # -------------------------------------------------
-
+    # 9. Configure Prometheus systemd service
     - name: Create Prometheus systemd service
       ansible.builtin.copy:
         dest: /etc/systemd/system/prometheus.service
@@ -248,10 +225,7 @@
           WantedBy=multi-user.target
       notify: Restart Prometheus
 
-    # -------------------------------------------------
-    # 9. Configure Node Exporter systemd service
-    # -------------------------------------------------
-
+    # 10. Configure Node Exporter systemd service
     - name: Create Node Exporter systemd service
       ansible.builtin.copy:
         dest: /etc/systemd/system/node_exporter.service
@@ -272,10 +246,7 @@
           WantedBy=multi-user.target
       notify: Restart Node Exporter
 
-    # -------------------------------------------------
-    # 10. Enable and start monitoring services
-    # -------------------------------------------------
-
+    # 11. Enable and start services
     - name: Enable and start Prometheus
       ansible.builtin.systemd:
         name: prometheus
@@ -290,7 +261,7 @@
         enabled: true
         state: started
 
-    # Apply pending configuration changes
+    # Apply pending service restarts
     - name: Apply pending service restarts
       ansible.builtin.meta: flush_handlers
 
